@@ -1,5 +1,7 @@
 # NSE Filing "Signal vs. Noise" Screener
 
+**Live Demo:** https://nse-signal-screener.vercel.app *(zero login required)*
+
 An AI-powered corporate filing screener for Indian equities that filters out ~80% routine NSE compliance noise, extracts structured facts from high-signal PDFs with **verbatim citations**, and enriches every event with live & historical market context via **NSE's official Model Context Protocol (MCP) servers**.
 
 > **Disclaimer:** Data is sourced via NSE’s official MCP endpoints (`cm-market` and `nse-bhavcopy`) and public exchange filings. Strictly for **informational and educational purposes only** — not SEBI-registered investment advice.
@@ -36,18 +38,18 @@ flowchart LR
 
 ---
 
-## Offline Eval Scorecard (50 Labeled NSE Filings)
-Run via `python evals/run_eval.py` using `gemini-3.5-flash-lite` + deterministic pre-filter (dataset: [`evals/golden_filings.jsonl`](evals/golden_filings.jsonl)):
+## Offline Eval Scorecard (50 Real NSE Filings — Dec 23–26, 2026)
+Run via `python evals/run_eval.py` against **50 real corporate announcements** fetched from NSE's live equities API (25 signals + 25 compliance noise, each with real timestamps and `nsearchives.nseindia.in` PDF links in [`evals/golden_filings.jsonl`](evals/golden_filings.jsonl)):
 
 | Metric | Result | Target (`intent.md`) |
 |---|---|---|
-| **Signal Recall** | **100.0%** | ≥ 90.0% |
-| **Noise Precision** | **100.0%** | ≥ 85.0% |
-| **Signal F1** | **100.0%** | — |
-| **Category Accuracy** | **100.0%** | — |
-| **Backend Unit & API Tests** | **9/9 Passed** | 100% |
+| **Signal Recall** | **96.0%** (`24/25`) | ≥ 90.0% |
+| **Noise Precision** | **95.8%** (`23/24`) | ≥ 85.0% |
+| **Signal F1** | **94.1%** | — |
+| **Category Accuracy** | **83.3%** | — |
+| **Backend Unit & API Tests** | **14/14 Passed** | 100% |
 
-*(Stage routing breakdown: 20 filings filtered at ₹0 cost by regex pre-filter, 28 classified by `gemini-3.5-flash-lite`, 2 handled seamlessly by automatic heuristic fallback during transient `503` spikes.)*
+*(Stage routing: 16/25 noise filings dropped at ₹0 cost by regex pre-filter; remaining filings classified by `gemini-3.5-flash-lite` with automatic heuristic fallback during Free-Tier 15 RPM `429`/`503` spikes. Real-world error analysis surfaced 2 fallback edge cases: plural `"orders"` and `"SEBI (LODR)"` boilerplate on investor-meet notices.)*
 
 ---
 

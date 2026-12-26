@@ -1,25 +1,59 @@
 {
-  "evaluated_at": "2026-12-26T04:43:18.553651+00:00",
+  "evaluated_at": "2026-12-26T09:26:05.546806+00:00",
   "total_examples": 50,
   "confusion_matrix": {
-    "tp": 20,
-    "fp": 0,
-    "tn": 30,
-    "fn": 0
+    "tp": 24,
+    "fp": 2,
+    "tn": 23,
+    "fn": 1
   },
   "metrics": {
-    "signal_recall": 1.0,
-    "signal_precision": 1.0,
-    "noise_precision": 1.0,
-    "signal_f1": 1.0,
-    "category_accuracy_on_tp": 1.0
+    "signal_recall": 0.96,
+    "signal_precision": 0.9231,
+    "noise_precision": 0.9583,
+    "signal_f1": 0.9412,
+    "category_accuracy_on_tp": 0.8333
   },
   "stage_breakdown": {
-    "llm_signal": 18,
-    "heuristic_signal": 2,
-    "rule_noise": 20,
-    "llm_noise": 10
+    "llm_signal": 17,
+    "heuristic_noise": 8,
+    "heuristic_signal": 9,
+    "rule_noise": 16
   },
   "passes_intent_targets": true,
-  "misses": []
+  "misses": [
+    {
+      "type": "FN",
+      "symbol": "WAAREERTL",
+      "subject": "Waaree Renewable Technologies Limited has informed the Exchange about Bagging/Receiving of orders/contracts by Material Subsidiary of the Company",
+      "pred": {
+        "is_signal": false,
+        "event_category": "OTHER",
+        "impact_level": "NOISE",
+        "reason": "General/routine corporate update without material trigger"
+      }
+    },
+    {
+      "type": "FP",
+      "symbol": "POLYMED",
+      "subject": "Poly Medicure Limited has informed the Exchange about Intimation of Schedule of Investors Meet under Regulation 30 of SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015",
+      "pred": {
+        "is_signal": true,
+        "event_category": "REGULATORY",
+        "impact_level": "HIGH",
+        "reason": "Matched regulatory disclosure pattern"
+      }
+    },
+    {
+      "type": "FP",
+      "symbol": "FIVESTAR",
+      "subject": "Intimation of Schedule of Investor/Analyst meetings under the SEBI (Listing Obligations and Disclosure Requirements), Regulations 2015",
+      "pred": {
+        "is_signal": true,
+        "event_category": "REGULATORY",
+        "impact_level": "HIGH",
+        "reason": "Matched regulatory disclosure pattern"
+      }
+    }
+  ]
 }
