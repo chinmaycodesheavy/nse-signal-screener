@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { askFilingAgent, fetchFilingDetail } from "@/lib/api";
+import { askFilingAgent, fetchFilingDetail, getFilingPdfUrl } from "@/lib/api";
 import { FilingAskResponse, FilingDetail, SignalCard } from "@/lib/types";
 import { PriceChart } from "./PriceChart";
 import {
@@ -126,7 +126,7 @@ export function EvidenceDrawer({ card, onClose }: EvidenceDrawerProps) {
             </p>
             {active.pdf_url && (
               <a
-                href={active.pdf_url}
+                href={getFilingPdfUrl(active.id)}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition"

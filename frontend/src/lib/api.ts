@@ -66,6 +66,10 @@ export async function fetchFilingDetail(id: string): Promise<FilingDetail> {
   return res.json();
 }
 
+export function getFilingPdfUrl(id: string): string {
+  return `${API_BASE}/api/v1/filings/${encodeURIComponent(id)}/pdf`;
+}
+
 export async function askFilingAgent(
   id: string,
   question: string

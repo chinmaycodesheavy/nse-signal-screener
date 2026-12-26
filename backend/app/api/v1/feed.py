@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +20,7 @@ from app.schemas.filing import (
     TodayStatsDTO,
 )
 from app.schemas.market import EodCandle, MarketContextDTO, PrecedentSummary
+from app.services.announcements import NSE_HEADERS
 from app.services.ask_guard import ask_guard, get_client_ip
 from app.services.mcp_agent import FilingAskResponse, run_filing_mcp_agent
 
@@ -189,6 +192,37 @@ async def get_filing_detail(
 
     base_dto = _filing_to_dto(filing)
     return FilingDetailDTO(**base_dto.model_dump(), price_history=candles)
+
+
+@router.get("/filings/{filing_id}/pdf")
+async def proxy_filing_pdf(
+    filing_id: str,
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Stream official NSE PDF inline with NSE browser headers to avoid blank hotlink pages."""
+    filing = (
+        await session.execute(select(Filing).where(Filing.id == filing_id))
+    ).scalar_one_or_none()
+    if filing is None or not filing.pdf_url:
+        raise HTTPException(status_code=404, detail="PDF not found for this filing")
+
+    try:
+        async with httpx.AsyncClient(
+            headers=NSE_HEADERS, follow_redirects=True, timeout=20.0
+        ) as client:
+            upstream = await client.get(filing.pdf_url)
+            upstream.raise_for_status()
+            return Response(
+                content=upstream.content,
+                media_type="application/pdf",
+                headers={
+                    "Content-Disposition": f'inline; filename="{filing.symbol}_filing.pdf"',
+                    "Cache-Control": "public, max-age=3600",
+                },
+            )
+    except Exception:
+        # Fallback to direct official URL if upstream CDN blocks cloud IP
+        return RedirectResponse(url=filing.pdf_url, status_code=302)
 
 
 @router.get("/stats/today", response_model=TodayStatsDTO)
