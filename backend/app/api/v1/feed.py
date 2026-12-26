@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +18,7 @@ from app.schemas.filing import (
     TodayStatsDTO,
 )
 from app.schemas.market import EodCandle, MarketContextDTO, PrecedentSummary
+from app.services.ask_guard import ask_guard, get_client_ip
 from app.services.mcp_agent import FilingAskResponse, run_filing_mcp_agent
 
 router = APIRouter(prefix="/api/v1", tags=["feed"])
@@ -243,9 +244,27 @@ class FilingAskRequest(BaseModel):
 async def ask_about_filing(
     filing_id: str,
     body: FilingAskRequest,
+    request: Request,
+    response: Response,
     session: AsyncSession = Depends(get_session),
 ) -> FilingAskResponse:
     """Run an agentic Gemini + Official NSE MCP deep-dive on a specific filing."""
+    # 1. Fast path: return 30-min cached answer without consuming rate limit or LLM quota
+    cached = ask_guard.get_cached(filing_id, body.question)
+    if cached is not None:
+        response.headers["X-Ask-Cache"] = "HIT"
+        return cached
+
+    # 2. Enforce generous per-IP rate limit on uncached live agent calls
+    client_ip = get_client_ip(request)
+    allowed, retry_after = ask_guard.check_rate_limit(client_ip)
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Rate limit reached (25 live AI queries/hour). Try again in {retry_after}s.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     stmt = (
         select(Filing)
         .options(selectinload(Filing.extraction))
@@ -259,7 +278,7 @@ async def ask_about_filing(
     quote = filing.extraction.evidence_quote if filing.extraction else None
 
     try:
-        return await run_filing_mcp_agent(
+        result = await run_filing_mcp_agent(
             symbol=filing.symbol,
             company_name=filing.company_name,
             event_category=filing.event_category,
@@ -267,6 +286,9 @@ async def ask_about_filing(
             evidence_quote=quote,
             question=body.question,
         )
+        ask_guard.set_cached(filing_id, body.question, result)
+        response.headers["X-Ask-Cache"] = "MISS"
+        return result
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
