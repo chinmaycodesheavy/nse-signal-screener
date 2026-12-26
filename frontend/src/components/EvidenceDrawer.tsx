@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { askFilingAgent, fetchFilingDetail } from "@/lib/api";
 import { FilingAskResponse, FilingDetail, SignalCard } from "@/lib/types";
 import { PriceChart } from "./PriceChart";
@@ -206,9 +208,71 @@ export function EvidenceDrawer({ card, onClose }: EvidenceDrawerProps) {
             )}
 
             {askResult && (
-              <div className="bg-white rounded-lg border border-indigo-100 p-3.5 space-y-3">
-                <div className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">
-                  {askResult.answer}
+              <div className="bg-white rounded-lg border border-indigo-100 p-4 space-y-3 shadow-2xs">
+                <div className="text-xs text-slate-700 leading-relaxed space-y-2">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      h1: ({ children }) => (
+                        <h4 className="text-sm font-bold text-slate-900 mt-3 first:mt-0">
+                          {children}
+                        </h4>
+                      ),
+                      h2: ({ children }) => (
+                        <h4 className="text-[13px] font-bold text-slate-900 mt-3 first:mt-0">
+                          {children}
+                        </h4>
+                      ),
+                      h3: ({ children }) => (
+                        <h5 className="text-xs font-bold text-indigo-950 mt-3 first:mt-0">
+                          {children}
+                        </h5>
+                      ),
+                      p: ({ children }) => (
+                        <p className="text-xs text-slate-700 leading-relaxed">{children}</p>
+                      ),
+                      ul: ({ children }) => (
+                        <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
+                          {children}
+                        </ul>
+                      ),
+                      ol: ({ children }) => (
+                        <ol className="list-decimal pl-4 space-y-1 text-xs text-slate-700">
+                          {children}
+                        </ol>
+                      ),
+                      li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+                      strong: ({ children }) => (
+                        <strong className="font-semibold text-slate-900">{children}</strong>
+                      ),
+                      code: ({ children }) => (
+                        <code className="px-1 py-0.5 rounded bg-slate-100 text-indigo-700 font-mono text-[11px]">
+                          {children}
+                        </code>
+                      ),
+                      hr: () => <hr className="border-slate-200 my-2.5" />,
+                      table: ({ children }) => (
+                        <div className="overflow-x-auto my-2 border border-slate-200 rounded-lg">
+                          <table className="w-full text-[11px] text-left">{children}</table>
+                        </div>
+                      ),
+                      thead: ({ children }) => (
+                        <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                          {children}
+                        </thead>
+                      ),
+                      th: ({ children }) => (
+                        <th className="py-1.5 px-2.5 font-semibold">{children}</th>
+                      ),
+                      td: ({ children }) => (
+                        <td className="py-1.5 px-2.5 border-t border-slate-100 tabular-nums">
+                          {children}
+                        </td>
+                      ),
+                    }}
+                  >
+                    {askResult.answer}
+                  </ReactMarkdown>
                 </div>
 
                 {askResult.tools_called.length > 0 && (
@@ -221,16 +285,21 @@ export function EvidenceDrawer({ card, onClose }: EvidenceDrawerProps) {
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {askResult.tools_called.map((t, idx) => (
-                        <span
-                          key={`${t.tool_name}-${idx}`}
-                          title={t.result_preview}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-mono border border-slate-200"
-                        >
-                          <span className="text-indigo-600">{t.server}</span>:
-                          {t.tool_name}({JSON.stringify(t.arguments)})
-                        </span>
-                      ))}
+                      {askResult.tools_called.map((t, idx) => {
+                        const argSummary = Object.entries(t.arguments || {})
+                          .map(([k, v]) => `${k}=${String(v)}`)
+                          .join(", ");
+                        return (
+                          <span
+                            key={`${t.tool_name}-${idx}`}
+                            title={t.result_preview}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-mono border border-slate-200"
+                          >
+                            <span className="text-indigo-600 font-semibold">{t.server}</span>:
+                            {t.tool_name}({argSummary})
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
