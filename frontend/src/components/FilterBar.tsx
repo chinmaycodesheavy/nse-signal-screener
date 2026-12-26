@@ -1,0 +1,110 @@
+"use client";
+
+import { EventCategory } from "@/lib/types";
+import { Bookmark, Eye } from "lucide-react";
+
+const CATEGORIES: { value: EventCategory; label: string }[] = [
+  { value: "ALL", label: "All Signals" },
+  { value: "ORDER_WIN", label: "Order Wins" },
+  { value: "CAPEX", label: "Capex" },
+  { value: "ACQUISITION", label: "M&A / JV" },
+  { value: "PROMOTER", label: "Promoter" },
+  { value: "REGULATORY", label: "Regulatory" },
+  { value: "EARNINGS", label: "Earnings" },
+  { value: "CORPORATE_ACTION", label: "Corp Actions" },
+];
+
+interface FilterBarProps {
+  category: EventCategory;
+  onCategoryChange: (c: EventCategory) => void;
+  watchlistOnly: boolean;
+  onWatchlistOnlyChange: (v: boolean) => void;
+  watchlistCount: number;
+  onOpenWatchlist: () => void;
+  includeNoise: boolean;
+  onIncludeNoiseChange: (v: boolean) => void;
+}
+
+export function FilterBar({
+  category,
+  onCategoryChange,
+  watchlistOnly,
+  onWatchlistOnlyChange,
+  watchlistCount,
+  onOpenWatchlist,
+  includeNoise,
+  onIncludeNoiseChange,
+}: FilterBarProps) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {CATEGORIES.map((cat) => {
+          const active = category === cat.value;
+          return (
+            <button
+              key={cat.value}
+              type="button"
+              onClick={() => onCategoryChange(cat.value)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium transition cursor-pointer ${
+                active
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "bg-white text-slate-600 border border-slate-200 hover:border-slate-300 hover:text-slate-900"
+              }`}
+            >
+              {cat.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => onWatchlistOnlyChange(false)}
+              className={`px-3 py-1 rounded-md font-medium transition cursor-pointer ${
+                !watchlistOnly
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              All NSE
+            </button>
+            <button
+              type="button"
+              onClick={() => onWatchlistOnlyChange(true)}
+              className={`px-3 py-1 rounded-md font-medium transition cursor-pointer ${
+                watchlistOnly
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              My Watchlist ({watchlistCount})
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenWatchlist}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer"
+          >
+            <Bookmark className="w-3.5 h-3.5 text-indigo-600" />
+            Edit Watchlist
+          </button>
+        </div>
+
+        <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={includeNoise}
+            onChange={(e) => onIncludeNoiseChange(e.target.checked)}
+            className="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+          />
+          <Eye className="w-3.5 h-3.5 text-slate-400" />
+          Show hidden compliance noise
+        </label>
+      </div>
+    </div>
+  );
+}
