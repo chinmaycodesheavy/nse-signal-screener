@@ -1,36 +1,25 @@
 {
-  "evaluated_at": "2026-12-25T14:53:21.573504+00:00",
+  "evaluated_at": "2026-12-26T04:43:18.553651+00:00",
   "total_examples": 50,
   "confusion_matrix": {
-    "tp": 19,
+    "tp": 20,
     "fp": 0,
     "tn": 30,
-    "fn": 1
+    "fn": 0
   },
   "metrics": {
-    "signal_recall": 0.95,
+    "signal_recall": 1.0,
     "signal_precision": 1.0,
-    "noise_precision": 0.9677,
-    "signal_f1": 0.9744,
-    "category_accuracy_on_tp": 0.7895
+    "noise_precision": 1.0,
+    "signal_f1": 1.0,
+    "category_accuracy_on_tp": 1.0
   },
   "stage_breakdown": {
-    "heuristic_noise": 11,
-    "heuristic_signal": 19,
-    "rule_noise": 20
+    "llm_signal": 18,
+    "heuristic_signal": 2,
+    "rule_noise": 20,
+    "llm_noise": 10
   },
   "passes_intent_targets": true,
-  "misses": [
-    {
-      "type": "FN",
-      "symbol": "KEC",
-      "subject": "KEC International secures new orders of Rs. 1,150 crore across T&D businesses",
-      "pred": {
-        "is_signal": false,
-        "event_category": "OTHER",
-        "impact_level": "NOISE",
-        "reason": "General/routine corporate update without material trigger"
-      }
-    }
-  ]
+  "misses": []
 }

@@ -20,8 +20,8 @@ class Settings(BaseSettings):
     database_url: str = DEFAULT_SQLITE_URL
     gemini_api_key: str | None = None
     llm_api_key: str | None = None
-    classifier_model: str = "gemini-2.5-flash-lite"
-    extractor_model: str = "gemini-2.5-flash"
+    classifier_model: str = "gemini-3.5-flash-lite"
+    extractor_model: str = "gemini-3.5-flash"
 
     nse_mcp_cmmkt_url: str = "https://mcp.nseindia.in/cmmkt/mcp"
     nse_mcp_bhavcopy_url: str = "https://mcp.nseindia.in/bhavcopy/cm/mcp"
