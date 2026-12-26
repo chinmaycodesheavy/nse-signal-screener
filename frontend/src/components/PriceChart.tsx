@@ -18,7 +18,7 @@ interface PriceChartProps {
 export function PriceChart({ candles }: PriceChartProps) {
   if (!candles || candles.length === 0) {
     return (
-      <div className="h-48 flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-400">
+      <div className="h-48 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-400">
         No cached 3-month EOD candles available yet for this symbol.
       </div>
     );
