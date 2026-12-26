@@ -7,7 +7,6 @@ import { askFilingAgent, fetchFilingDetail, getFilingPdfUrl } from "@/lib/api";
 import { FilingAskResponse, FilingDetail, SignalCard } from "@/lib/types";
 import { PriceChart } from "./PriceChart";
 import {
-  AlertTriangle,
   Bot,
   CheckCircle2,
   ExternalLink,
@@ -327,34 +326,17 @@ export function EvidenceDrawer({ card, onClose }: EvidenceDrawerProps) {
             </section>
           )}
 
-          {/* Key Takeaways & Watch-outs */}
-          {ex && (
-            <section className="grid grid-cols-1 gap-3">
-              {ex.bullish_points.length > 0 && (
-                <div className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-3.5">
-                  <h4 className="text-xs font-semibold text-emerald-800 mb-1.5">
-                    Key Disclosure Facts
-                  </h4>
-                  <ul className="list-disc list-inside space-y-1 text-xs text-slate-700">
-                    {ex.bullish_points.map((pt, i) => (
-                      <li key={i}>{pt}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {ex.watchout_points.length > 0 && (
-                <div className="rounded-lg border border-amber-100 bg-amber-50/50 p-3.5">
-                  <h4 className="text-xs font-semibold text-amber-800 mb-1.5 inline-flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    Watch-outs / Caveats
-                  </h4>
-                  <ul className="list-disc list-inside space-y-1 text-xs text-slate-700">
-                    {ex.watchout_points.map((pt, i) => (
-                      <li key={i}>{pt}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+          {/* Key Disclosure Facts */}
+          {ex && ex.bullish_points.length > 0 && (
+            <section className="rounded-lg border border-emerald-100 bg-emerald-50/40 p-3.5">
+              <h4 className="text-xs font-semibold text-emerald-800 mb-1.5">
+                Key Disclosure Facts
+              </h4>
+              <ul className="list-disc list-inside space-y-1 text-xs text-slate-700">
+                {ex.bullish_points.map((pt, i) => (
+                  <li key={i}>{pt}</li>
+                ))}
+              </ul>
             </section>
           )}
 
