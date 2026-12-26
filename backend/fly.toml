@@ -1,0 +1,22 @@
+app = "nse-signal-screener-api"
+primary_region = "bom" # Mumbai — avoids NSE geo-blocking on foreign cloud IPs
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NSE_MCP_CMMKT_URL = "https://mcp.nseindia.in/cmmkt/mcp"
+  NSE_MCP_BHAVCOPY_URL = "https://mcp.nseindia.in/bhavcopy/cm/mcp"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

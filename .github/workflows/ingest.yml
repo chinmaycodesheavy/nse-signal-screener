@@ -1,0 +1,30 @@
+name: NSE Filings Scheduled Ingestion
+
+on:
+  schedule:
+    # Every 30 minutes, Mon-Fri, 03:30-12:30 UTC (09:00-18:00 IST)
+    - cron: "0,30 3-12 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Max announcements to fetch"
+        required: false
+        default: "40"
+
+jobs:
+  trigger-ingest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger FastAPI ingestion endpoint
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          INGEST_SECRET: ${{ secrets.INGEST_SECRET }}
+          INGEST_LIMIT: ${{ github.event.inputs.limit || '40' }}
+        run: |
+          if [ -z "$API_BASE_URL" ] || [ -z "$INGEST_SECRET" ]; then
+            echo "Set API_BASE_URL and INGEST_SECRET repository secrets first."
+            exit 1
+          fi
+          curl --fail-with-body -sS -X POST \
+            "${API_BASE_URL%/}/api/v1/ingest/trigger?limit=${INGEST_LIMIT}" \
+            -H "X-Ingest-Secret: ${INGEST_SECRET}"
