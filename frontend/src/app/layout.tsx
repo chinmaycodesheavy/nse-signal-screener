@@ -19,11 +19,20 @@ export default function RootLayout({
         <footer className="border-t border-slate-200 bg-white mt-12">
           <div className="max-w-5xl mx-auto px-4 py-5 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <p>
-              Data sourced via{" "}
+              Built by{" "}
+              <a
+                href="https://github.com/chinmaycodesheavy"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-slate-700 hover:text-indigo-600 underline underline-offset-2"
+              >
+                Chinmay Anand
+              </a>{" "}
+              · Data via{" "}
               <span className="font-medium text-slate-700">
                 NSE Official MCP (cm-market &amp; nse-bhavcopy)
               </span>{" "}
-              and public exchange filings.
+              &amp; public filings.
             </p>
             <p className="text-slate-400">
               For informational &amp; educational purposes only — not SEBI-registered investment advice.

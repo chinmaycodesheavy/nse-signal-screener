@@ -83,9 +83,19 @@ export default function HomePage() {
     <main className="max-w-5xl mx-auto px-4 py-8 space-y-6">
       {/* Header */}
       <header className="space-y-1.5">
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100">
-          <Sparkles className="w-3.5 h-3.5" />
-          Powered by Official NSE MCP
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100">
+            <Sparkles className="w-3.5 h-3.5" />
+            Powered by Official NSE MCP
+          </div>
+          <a
+            href="https://github.com/chinmaycodesheavy/nse-signal-screener"
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs font-medium text-slate-500 hover:text-indigo-600 transition"
+          >
+            Built by <span className="font-semibold text-slate-800">Chinmay Anand</span> ↗
+          </a>
         </div>
         <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
           NSE Filing Signal vs. Noise Screener
