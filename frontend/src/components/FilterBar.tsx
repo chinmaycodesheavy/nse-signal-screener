@@ -1,7 +1,7 @@
 "use client";
 
 import { EventCategory } from "@/lib/types";
-import { Bookmark, Eye } from "lucide-react";
+import { Bookmark, Eye, Search, X } from "lucide-react";
 
 const CATEGORIES: { value: EventCategory; label: string }[] = [
   { value: "ALL", label: "All Signals" },
@@ -15,6 +15,8 @@ const CATEGORIES: { value: EventCategory; label: string }[] = [
 ];
 
 interface FilterBarProps {
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
   category: EventCategory;
   onCategoryChange: (c: EventCategory) => void;
   watchlistOnly: boolean;
@@ -26,6 +28,8 @@ interface FilterBarProps {
 }
 
 export function FilterBar({
+  searchQuery,
+  onSearchChange,
   category,
   onCategoryChange,
   watchlistOnly,
@@ -37,6 +41,28 @@ export function FilterBar({
 }: FilterBarProps) {
   return (
     <div className="flex flex-col gap-3">
+      {/* Search input */}
+      <div className="relative">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Search by NSE ticker, company name, or keyword (e.g. PIIND, GST, resignation, order)..."
+          className="w-full pl-10 pr-9 py-2.5 text-sm bg-white border border-slate-200 rounded-xl shadow-xs placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => onSearchChange("")}
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 cursor-pointer"
+            aria-label="Clear search"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
         {CATEGORIES.map((cat) => {
           const active = category === cat.value;

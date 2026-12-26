@@ -4,6 +4,7 @@ const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://localhost:8000";
 
 export interface FeedQuery {
+  q?: string;
   category?: string;
   impact?: string;
   symbols?: string[];
@@ -14,6 +15,9 @@ export interface FeedQuery {
 
 export async function fetchFeed(query: FeedQuery = {}): Promise<FeedResponse> {
   const params = new URLSearchParams();
+  if (query.q && query.q.trim()) {
+    params.set("q", query.q.trim());
+  }
   if (query.category && query.category !== "ALL") {
     params.set("category", query.category);
   }

@@ -118,6 +118,16 @@ async def test_feed_stats_detail_and_auth_endpoints(tmp_path):
         assert r_sym.status_code == 200
         assert r_sym.json()["total_returned"] == 0
 
+        # 3b. Search bar query filter
+        r_search = await client.get("/api/v1/feed?q=UAE")
+        assert r_search.status_code == 200
+        assert r_search.json()["total_returned"] == 1
+        assert r_search.json()["items"][0]["symbol"] == "KEC"
+
+        r_search_miss = await client.get("/api/v1/feed?q=nonexistent_xyz")
+        assert r_search_miss.status_code == 200
+        assert r_search_miss.json()["total_returned"] == 0
+
         # 4. Detail endpoint includes price_history
         r_det = await client.get("/api/v1/filings/sig-1")
         assert r_det.status_code == 200

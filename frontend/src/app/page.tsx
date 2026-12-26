@@ -17,6 +17,8 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [category, setCategory] = useState<EventCategory>("ALL");
   const [watchlistOnly, setWatchlistOnly] = useState(false);
   const [includeNoise, setIncludeNoise] = useState(false);
@@ -29,12 +31,18 @@ export default function HomePage() {
     setWatchlist(loadWatchlist());
   }, []);
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedQuery(searchQuery), 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const [feedRes, statsRes] = await Promise.all([
         fetchFeed({
+          q: debouncedQuery,
           category,
           includeNoise,
           symbols: watchlistOnly ? watchlist : undefined,
@@ -53,7 +61,7 @@ export default function HomePage() {
     } finally {
       setLoading(false);
     }
-  }, [category, includeNoise, watchlistOnly, watchlist]);
+  }, [debouncedQuery, category, includeNoise, watchlistOnly, watchlist]);
 
   useEffect(() => {
     loadData();
@@ -94,6 +102,8 @@ export default function HomePage() {
 
       {/* Filters */}
       <FilterBar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
         category={category}
         onCategoryChange={setCategory}
         watchlistOnly={watchlistOnly}

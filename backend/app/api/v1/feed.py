@@ -3,11 +3,11 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.db.models import EodPriceRow, Filing, IngestionRunRow
+from app.db.models import EodPriceRow, Filing, FilingExtractionRow, IngestionRunRow
 from app.db.session import get_session
 from app.schemas.filing import (
     FeedResponseDTO,
@@ -83,6 +83,7 @@ def _filing_to_dto(f: Filing) -> SignalCardDTO:
 @router.get("/feed", response_model=FeedResponseDTO)
 async def get_feed(
     response: Response,
+    q: str | None = Query(default=None, description="Search symbol, company, subject, or headline"),
     category: str | None = Query(default=None, description="Filter by EventCategory"),
     impact: str | None = Query(default=None, description="Filter by HIGH/MEDIUM/LOW"),
     symbols: str | None = Query(default=None, description="Comma-separated watchlist tickers"),
@@ -95,9 +96,21 @@ async def get_feed(
 
     stmt = (
         select(Filing)
+        .outerjoin(FilingExtractionRow, Filing.id == FilingExtractionRow.filing_id)
         .options(selectinload(Filing.extraction), selectinload(Filing.market_context))
         .order_by(Filing.announced_at.desc(), Filing.created_at.desc())
     )
+
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Filing.symbol.ilike(pattern),
+                Filing.company_name.ilike(pattern),
+                Filing.raw_subject.ilike(pattern),
+                FilingExtractionRow.headline.ilike(pattern),
+            )
+        )
 
     if not include_noise:
         stmt = stmt.where(Filing.is_signal.is_(True))
