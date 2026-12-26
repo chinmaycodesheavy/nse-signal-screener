@@ -1,4 +1,4 @@
-import { FeedResponse, FilingDetail, TodayStats } from "./types";
+import { FeedResponse, FilingAskResponse, FilingDetail, TodayStats } from "./types";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "") || "http://localhost:8000";
@@ -62,6 +62,25 @@ export async function fetchFilingDetail(id: string): Promise<FilingDetail> {
   });
   if (!res.ok) {
     throw new Error(`Failed to fetch filing detail (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function askFilingAgent(
+  id: string,
+  question: string
+): Promise<FilingAskResponse> {
+  const res = await fetch(
+    `${API_BASE}/api/v1/filings/${encodeURIComponent(id)}/ask`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question }),
+    }
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(errText || `MCP agent request failed (${res.status})`);
   }
   return res.json();
 }

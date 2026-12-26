@@ -94,3 +94,16 @@ export interface TodayStats {
   signals_today: number;
   last_updated_at: string | null;
 }
+
+export interface ToolCallTrace {
+  tool_name: string;
+  server: string;
+  arguments: Record<string, unknown>;
+  result_preview: string;
+}
+
+export interface FilingAskResponse {
+  answer: string;
+  tools_called: ToolCallTrace[];
+  model_used: string;
+}

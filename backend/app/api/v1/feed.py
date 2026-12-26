@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -17,6 +18,7 @@ from app.schemas.filing import (
     TodayStatsDTO,
 )
 from app.schemas.market import EodCandle, MarketContextDTO, PrecedentSummary
+from app.services.mcp_agent import FilingAskResponse, run_filing_mcp_agent
 
 router = APIRouter(prefix="/api/v1", tags=["feed"])
 
@@ -225,3 +227,41 @@ async def get_today_stats(
         signals_today=int(signals),
         last_updated_at=last_run.finished_at if last_run else None,
     )
+
+
+class FilingAskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=400)
+
+
+@router.post("/filings/{filing_id}/ask", response_model=FilingAskResponse)
+async def ask_about_filing(
+    filing_id: str,
+    body: FilingAskRequest,
+    session: AsyncSession = Depends(get_session),
+) -> FilingAskResponse:
+    """Run an agentic Gemini + Official NSE MCP deep-dive on a specific filing."""
+    stmt = (
+        select(Filing)
+        .options(selectinload(Filing.extraction))
+        .where(Filing.id == filing_id)
+    )
+    filing = (await session.execute(stmt)).scalar_one_or_none()
+    if filing is None:
+        raise HTTPException(status_code=404, detail="Filing not found")
+
+    headline = filing.extraction.headline if filing.extraction else filing.raw_subject
+    quote = filing.extraction.evidence_quote if filing.extraction else None
+
+    try:
+        return await run_filing_mcp_agent(
+            symbol=filing.symbol,
+            company_name=filing.company_name,
+            event_category=filing.event_category,
+            headline=headline,
+            evidence_quote=quote,
+            question=body.question,
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"MCP agent error: {exc}") from exc
