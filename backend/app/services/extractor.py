@@ -57,14 +57,16 @@ def _heuristic_extract(announcement: RawAnnouncement, parsed_pdf: ParsedPdf | No
         if lines:
             quote = lines[0][:280]
 
-    headline = announcement.raw_subject[:118].strip()
+    headline = announcement.raw_subject.strip()
+    if len(headline) > 155:
+        headline = headline[:152].rsplit(" ", 1)[0] + "..."
     extraction = FilingExtraction(
         headline=headline,
         deal_value_cr=deal_val,
         counterparty=None,
         timeline=None,
-        bullish_points=[f"Official NSE disclosure ({announcement.raw_category or 'Update'}): {headline}"],
-        watchout_points=["Automated summary without LLM key — review official PDF for full terms."],
+        bullish_points=[announcement.raw_subject.strip()],
+        watchout_points=[],
         evidence_quote=quote,
         evidence_page=1 if parsed_pdf and not parsed_pdf.is_scanned else None,
     )
@@ -87,30 +89,32 @@ def extract_filing_details(
         extraction, verified = _heuristic_extract(announcement, parsed_pdf)
         return extraction, verified, "heuristic"
 
-    try:
-        client = genai.Client(api_key=api_key)
-        # Bound prompt text cleanly
-        clipped_text = parsed_pdf.full_text[:28_000]
-        prompt = (
-            f"Company: {announcement.company_name} ({announcement.symbol})\n"
-            f"NSE Category: {announcement.raw_category}\n"
-            f"Subject: {announcement.raw_subject}\n\n"
-            f"--- OFFICIAL FILING PDF TEXT ---\n{clipped_text}"
-        )
-        response = client.models.generate_content(
-            model=settings.extractor_model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=EXTRACTOR_SYSTEM_PROMPT,
-                response_mime_type="application/json",
-                response_schema=FilingExtraction,
-                temperature=0.0,
-            ),
-        )
-        extraction = FilingExtraction.model_validate_json(response.text)
-        verified = verify_evidence_quote(extraction.evidence_quote, parsed_pdf.full_text)
-        return extraction, verified, settings.extractor_model
-    except Exception as exc:
-        logger.warning("Gemini extractor failed for %s (%s); using heuristic fallback", announcement.symbol, exc)
-        extraction, verified = _heuristic_extract(announcement, parsed_pdf)
-        return extraction, verified, "heuristic_fallback"
+    clipped_text = parsed_pdf.full_text[:28_000]
+    prompt = (
+        f"Company: {announcement.company_name} ({announcement.symbol})\n"
+        f"NSE Category: {announcement.raw_category}\n"
+        f"Subject: {announcement.raw_subject}\n\n"
+        f"--- OFFICIAL FILING PDF TEXT ---\n{clipped_text}"
+    )
+
+    client = genai.Client(api_key=api_key)
+    for model_name in (settings.extractor_model, settings.classifier_model):
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=EXTRACTOR_SYSTEM_PROMPT,
+                    response_mime_type="application/json",
+                    response_schema=FilingExtraction,
+                    temperature=0.0,
+                ),
+            )
+            extraction = FilingExtraction.model_validate_json(response.text)
+            verified = verify_evidence_quote(extraction.evidence_quote, parsed_pdf.full_text)
+            return extraction, verified, model_name
+        except Exception as exc:
+            logger.warning("Gemini extractor failed with %s for %s (%s)", model_name, announcement.symbol, exc)
+
+    extraction, verified = _heuristic_extract(announcement, parsed_pdf)
+    return extraction, verified, "heuristic_fallback"
