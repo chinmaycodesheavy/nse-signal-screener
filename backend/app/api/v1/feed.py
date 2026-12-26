@@ -23,6 +23,12 @@ from app.services.mcp_agent import FilingAskResponse, run_filing_mcp_agent
 router = APIRouter(prefix="/api/v1", tags=["feed"])
 
 
+def _as_utc(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+
+
 def _filing_to_dto(f: Filing) -> SignalCardDTO:
     extraction_dto = None
     quote_verified = False
@@ -59,14 +65,14 @@ def _filing_to_dto(f: Filing) -> SignalCardDTO:
             above_50_dma=mc.above_50_dma,
             above_200_dma=mc.above_200_dma,
             precedent_summary=precedent,
-            enriched_at=mc.enriched_at,
+            enriched_at=_as_utc(mc.enriched_at),
         )
 
     return SignalCardDTO(
         id=f.id,
         symbol=f.symbol,
         company_name=f.company_name,
-        announced_at=f.announced_at,
+        announced_at=_as_utc(f.announced_at) or f.announced_at,
         raw_subject=f.raw_subject,
         raw_category=f.raw_category,
         pdf_url=f.pdf_url,
@@ -225,7 +231,7 @@ async def get_today_stats(
         scanned_today=int(total),
         noise_hidden_today=int(total - signals),
         signals_today=int(signals),
-        last_updated_at=last_run.finished_at if last_run else None,
+        last_updated_at=_as_utc(last_run.finished_at) if last_run else None,
     )
 
 
