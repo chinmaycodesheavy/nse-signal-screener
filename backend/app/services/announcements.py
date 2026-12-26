@@ -60,8 +60,12 @@ def _extract_symbol_from_rss(company_name: str, link: str | None) -> str:
 
 async def fetch_nse_rss_announcements(limit: int = 50) -> list[RawAnnouncement]:
     """Cloud-friendly fallback using NSE's official nsearchives RSS XML feed."""
+    rss_headers = {
+        **NSE_HEADERS,
+        "Accept": "application/rss+xml, application/xml, text/xml, */*",
+    }
     async with httpx.AsyncClient(
-        headers={"User-Agent": NSE_HEADERS["User-Agent"]},
+        headers=rss_headers,
         follow_redirects=True,
         timeout=20.0,
     ) as client:

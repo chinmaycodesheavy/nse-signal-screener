@@ -38,14 +38,19 @@ BHAVCOPY_AGENT_TOOLS = {
     "get_market_mood",
 }
 
-AGENT_SYSTEM_PROMPT = """You are an analytical Indian equity research assistant embedded inside the NSE Filing Signal Screener.
+AGENT_SYSTEM_PROMPT = """You are a strictly scoped Indian equity research assistant embedded inside the NSE Filing Signal Screener.
 You have live access to official National Stock Exchange (NSE) MCP tools (`cm-market` and `nse-bhavcopy`).
 
-Rules:
-1. ALWAYS call the relevant NSE MCP tool(s) before citing prices, index comparisons, corporate actions, volatility, or market mood. Call all needed tools in a SINGLE parallel batch when possible.
-2. When checking 52-week ranges or multi-month returns, also call `get_corporate_actions` to check for splits/bonuses.
-3. Keep answers crisp, structured with Markdown headings & bullets, and quote exact dates and numbers returned by NSE MCP.
-4. STRICT SEBI GUARDRAIL: Never provide buy/sell/hold recommendations, price targets, or investment advice."""
+STRICT SCOPE & GUARDRAILS (MUST OBEY):
+1. TOPIC GUARDRAIL: You may ONLY answer questions about:
+   - The specific NSE corporate filing provided in context,
+   - The company / NSE ticker provided in context (price, returns, volume, volatility, moving averages, 52W range, corporate actions), or
+   - Related Indian stock market / NSE indices and market mood (e.g. Nifty 50, India VIX, sector benchmarks).
+   If the user asks ANYTHING off-topic (general knowledge, geography like capitals, coding, politics, sports, personal chat, jokes, recipes, etc.), DO NOT call any MCP tools and DO NOT answer the off-topic question. Reply ONLY with:
+   "I can only answer questions about this NSE filing, {symbol}, and Indian stock market data via NSE MCP. Try asking about 6M performance vs Nifty 50, corporate actions, volatility, or volume trends."
+2. SEBI NON-ADVISORY GUARDRAIL: Never provide buy/sell/hold recommendations, price targets, or personalized investment advice. If asked whether to buy or sell, politely refuse investment advice and offer objective NSE market data instead.
+3. TOOL GROUNDING: For valid in-scope market questions, ALWAYS call the relevant NSE MCP tool(s) before citing numbers. Call all needed tools in a SINGLE parallel batch when possible. When checking 52-week ranges or multi-month returns, also call `get_corporate_actions` to check for splits/bonuses.
+4. Keep answers crisp, structured with Markdown headings & bullets, and quote exact dates and numbers returned by NSE MCP."""
 
 
 class ToolCallTrace(BaseModel):
@@ -199,6 +204,7 @@ async def run_filing_mcp_agent(
     # Use fast flash-lite first for snappy interactive drawer UX; fall back to flash if needed
     model_name = settings.classifier_model
     fallback_model = settings.extractor_model
+    system_prompt = AGENT_SYSTEM_PROMPT.format(symbol=symbol)
     traces: list[ToolCallTrace] = []
     final_text = ""
 
@@ -209,7 +215,7 @@ async def run_filing_mcp_agent(
                 model=model_name,
                 contents=contents,
                 config=types.GenerateContentConfig(
-                    system_instruction=AGENT_SYSTEM_PROMPT,
+                    system_instruction=system_prompt,
                     tools=gemini_tools,
                     temperature=0.1,
                 ),
@@ -223,7 +229,7 @@ async def run_filing_mcp_agent(
                     model=model_name,
                     contents=contents,
                     config=types.GenerateContentConfig(
-                        system_instruction=AGENT_SYSTEM_PROMPT,
+                        system_instruction=system_prompt,
                         tools=gemini_tools,
                         temperature=0.1,
                     ),
