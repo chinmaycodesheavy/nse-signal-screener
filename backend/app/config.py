@@ -29,7 +29,9 @@ class Settings(BaseSettings):
     ingest_secret: str = "change-me-in-production"
     cors_origins: str = "http://localhost:3000"
 
-    # Arize Phoenix / OpenTelemetry observability (optional; works with Phoenix Cloud or local :6006)
+    # Arize AX / Arize Phoenix OpenTelemetry observability (optional)
+    arize_space_id: str | None = None
+    arize_api_key: str | None = None
     phoenix_enabled: bool = False
     phoenix_collector_endpoint: str | None = None
     phoenix_api_key: str | None = None
