@@ -31,10 +31,19 @@ flowchart LR
 ```
 
 ### Engineering Highlights
-- **Programmatic Remote MCP Client:** Connects directly to `https://mcp.nseindia.in/cmmkt/mcp` and `https://mcp.nseindia.in/bhavcopy/cm/mcp` via the official Python `mcp` SDK (`streamable_http_client`).
-- **Two-Stage Cost & Latency Routing:** Free deterministic regex rules discard obvious compliance spam before calling Gemini Flash-Lite (Stage 1) and Gemini Flash (Stage 2 PDF extraction).
-- **Zero-LLM Financial Math:** All SMAs, volume multiples, 52W distances, and `+1D/+5D` event returns are computed deterministically in [`backend/app/services/analytics.py`](backend/app/services/analytics.py) and covered by unit tests.
-- **Analyze-Once Caching:** Every filing is processed once and EOD candles are cached in `eod_prices`, keeping feed latency under `150ms` and LLM costs under `₹500/month`.
+- **Programmatic Remote MCP Client & Multi-Tool Agent:** Connects directly to `https://mcp.nseindia.in/cmmkt/mcp` and `https://mcp.nseindia.in/bhavcopy/cm/mcp` via the official Python `mcp` SDK (`streamable_http_client`), with a live 10-tool **NSE MCP Deep-Dive Agent** executing parallel tool calls inside the Evidence Drawer.
+- **Two-Stage Cost & Latency Routing:** Free deterministic regex rules discard obvious compliance spam before calling `gemini-3.5-flash-lite` (Stage 1) and `gemini-3.5-flash` / `flash-lite` (Stage 2 PDF extraction).
+- **Smart Page Ranking PDF Parser:** Scans up to 120 pages locally in Python, always retains Pages 1–3 (SEBI Reg 30 cover + Annexure A), and ranks remaining pages by financial materiality density so buried tables aren't missed.
+- **Zero-LLM Financial Math & Strict Guardrails:** All SMAs, volume multiples, 52W distances, and `+1D/+5D` event returns are computed deterministically in [`backend/app/services/analytics.py`](backend/app/services/analytics.py); `/ask` enforces strict domain & SEBI non-advisory guardrails, a 30-min `(filing_id, question)` cache, and per-IP rate limiting.
+- **Full Production Observability (Arize AX / OpenInference):** Auto-instruments `google-genai` LLM calls alongside custom `AGENT`, `TOOL` (`mcp_tool:nse-bhavcopy:*` / `cm-market:*`), and `CHAIN` spans via `arize-otel`.
+
+---
+
+## Production Observability (Arize AX Trace Waterfall)
+
+Every live deep-dive query and GitHub Actions ingestion run is traced end-to-end via OpenTelemetry (`arize-otel` + `openinference-instrumentation-google-genai`). Below is a real production trace for `RRKABEL` (`POST /api/v1/filings/{id}/ask`): **`5.57s` total latency**, **`4,168` tokens**, **`$0.001776` per uncached multi-tool query**, and **3 parallel NSE MCP tool calls**:
+
+![Arize AX Production Trace Waterfall](docs/arize-trace-waterfall.png)
 
 ---
 
