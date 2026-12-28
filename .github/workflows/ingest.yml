@@ -9,22 +9,38 @@ on:
       limit:
         description: "Max announcements to fetch"
         required: false
-        default: "40"
+        default: "30"
 
 jobs:
-  trigger-ingest:
+  ingest:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Trigger FastAPI ingestion endpoint
-        env:
-          API_BASE_URL: ${{ secrets.API_BASE_URL }}
-          INGEST_SECRET: ${{ secrets.INGEST_SECRET }}
-          INGEST_LIMIT: ${{ github.event.inputs.limit || '40' }}
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv and backend dependencies
         run: |
-          if [ -z "$API_BASE_URL" ] || [ -z "$INGEST_SECRET" ]; then
-            echo "Set API_BASE_URL and INGEST_SECRET repository secrets first."
+          pip install --no-cache-dir uv
+          uv pip install --system --no-cache ./backend
+
+      - name: Run NSE ingestion pipeline directly into Supabase Postgres
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          EXTRACTOR_MODEL: gemini-3.5-flash-lite
+          ARIZE_SPACE_ID: ${{ secrets.ARIZE_SPACE_ID }}
+          ARIZE_API_KEY: ${{ secrets.ARIZE_API_KEY }}
+          PHOENIX_PROJECT_NAME: nse-signal-screener
+          INGEST_LIMIT: ${{ github.event.inputs.limit || '30' }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "Missing DATABASE_URL repository secret."
             exit 1
           fi
-          curl --fail-with-body -sS -X POST \
-            "${API_BASE_URL%/}/api/v1/ingest/trigger?limit=${INGEST_LIMIT}" \
-            -H "X-Ingest-Secret: ${INGEST_SECRET}"
+          python backend/scripts/run_ingest.py --limit "${INGEST_LIMIT}"

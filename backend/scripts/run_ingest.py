@@ -30,6 +30,8 @@ async def _main(limit: int, no_mcp: bool) -> None:
         )
         if run.error_summary:
             print(f"Warnings: {run.error_summary}")
+        if run.status == "FAILED":
+            sys.exit(1)
 
 
 if __name__ == "__main__":
