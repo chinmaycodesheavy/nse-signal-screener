@@ -12,12 +12,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.db.session import get_session_factory, init_db
+from app.observability import init_observability
 from app.services.pipeline import run_ingestion_pipeline
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 
 
 async def _main(limit: int, no_mcp: bool) -> None:
+    init_observability()
     await init_db()
     factory = get_session_factory()
     async with factory() as session:

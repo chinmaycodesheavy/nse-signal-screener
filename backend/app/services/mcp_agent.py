@@ -7,6 +7,7 @@ so interactive drawer queries respond in ~3-5 seconds instead of 20-30s.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from contextlib import AsyncExitStack
 from typing import Any
@@ -18,8 +19,10 @@ from mcp.client.streamable_http import streamable_http_client
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
+from app.observability import get_tracer
 
 logger = logging.getLogger(__name__)
+tracer = get_tracer("nse_mcp_agent")
 
 # Curated analytical subset from NSE's 43 official MCP tools
 CMMKT_AGENT_TOOLS = {
@@ -155,14 +158,25 @@ async def _execute_mcp_batch(
             await _open_server("nse-bhavcopy", settings.nse_mcp_bhavcopy_url)
 
         async def _run_one(t_name: str, srv: str, t_args: dict[str, Any]) -> tuple[str, str, dict[str, Any], str]:
-            sess = sessions.get(srv)
-            if sess is None:
-                return t_name, srv, t_args, f"Error: unknown tool '{t_name}'"
-            try:
-                res = await sess.call_tool(t_name, t_args)
-                return t_name, srv, t_args, _extract_mcp_text(res)
-            except Exception as exc:
-                return t_name, srv, t_args, f"Tool error: {exc}"
+            with tracer.start_as_current_span(f"mcp_tool:{srv}:{t_name}") as span:
+                span.set_attribute("openinference.span.kind", "TOOL")
+                span.set_attribute("tool.name", t_name)
+                span.set_attribute("nse.mcp.server", srv)
+                span.set_attribute("input.value", json.dumps(t_args, default=str))
+                sess = sessions.get(srv)
+                if sess is None:
+                    err = f"Error: unknown tool '{t_name}'"
+                    span.set_attribute("output.value", err)
+                    return t_name, srv, t_args, err
+                try:
+                    res = await sess.call_tool(t_name, t_args)
+                    text = _extract_mcp_text(res)
+                    span.set_attribute("output.value", text[:2000])
+                    return t_name, srv, t_args, text
+                except Exception as exc:
+                    err = f"Tool error: {exc}"
+                    span.set_attribute("output.value", err)
+                    return t_name, srv, t_args, err
 
         return list(await asyncio.gather(*(_run_one(n, s, a) for n, s, a in calls)))
 
@@ -178,52 +192,44 @@ async def run_filing_mcp_agent(
     max_rounds: int = 3,
 ) -> FilingAskResponse:
     """Run a fast, bounded Gemini + NSE MCP multi-tool agent loop."""
-    settings = get_settings()
-    api_key = settings.active_gemini_key
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY is not configured in backend/.env")
+    with tracer.start_as_current_span("nse_mcp_filing_agent") as root_span:
+        root_span.set_attribute("openinference.span.kind", "AGENT")
+        root_span.set_attribute("nse.symbol", symbol)
+        root_span.set_attribute("nse.event_category", event_category)
+        root_span.set_attribute("input.value", question)
 
-    client = genai.Client(api_key=api_key)
-    declarations, tool_server_map = await _get_tool_declarations()
-    gemini_tools = [types.Tool(function_declarations=declarations)]
+        settings = get_settings()
+        api_key = settings.active_gemini_key
+        if not api_key:
+            raise RuntimeError("GEMINI_API_KEY is not configured in backend/.env")
 
-    context_prompt = (
-        f"Filing Context:\n"
-        f"- NSE Symbol: {symbol}\n"
-        f"- Company: {company_name}\n"
-        f"- Event Category: {event_category}\n"
-        f"- Headline: {headline}\n"
-        f"- Verbatim PDF Quote: {evidence_quote or 'N/A'}\n\n"
-        f"User Question: {question}"
-    )
+        client = genai.Client(api_key=api_key)
+        declarations, tool_server_map = await _get_tool_declarations()
+        gemini_tools = [types.Tool(function_declarations=declarations)]
 
-    contents: list[types.Content] = [
-        types.Content(role="user", parts=[types.Part.from_text(text=context_prompt)])
-    ]
+        context_prompt = (
+            f"Filing Context:\n"
+            f"- NSE Symbol: {symbol}\n"
+            f"- Company: {company_name}\n"
+            f"- Event Category: {event_category}\n"
+            f"- Headline: {headline}\n"
+            f"- Verbatim PDF Quote: {evidence_quote or 'N/A'}\n\n"
+            f"User Question: {question}"
+        )
 
-    # Use fast flash-lite first for snappy interactive drawer UX; fall back to flash if needed
-    model_name = settings.classifier_model
-    fallback_model = settings.extractor_model
-    system_prompt = AGENT_SYSTEM_PROMPT.format(symbol=symbol)
-    traces: list[ToolCallTrace] = []
-    final_text = ""
+        contents: list[types.Content] = [
+            types.Content(role="user", parts=[types.Part.from_text(text=context_prompt)])
+        ]
 
-    for _ in range(max_rounds):
-        try:
-            resp = await asyncio.to_thread(
-                client.models.generate_content,
-                model=model_name,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    tools=gemini_tools,
-                    temperature=0.1,
-                ),
-            )
-        except Exception as exc:
-            if model_name != fallback_model:
-                logger.warning("Agent model %s failed (%s); falling back to %s", model_name, exc, fallback_model)
-                model_name = fallback_model
+        # Use fast flash-lite first for snappy interactive drawer UX; fall back to flash if needed
+        model_name = settings.classifier_model
+        fallback_model = settings.extractor_model
+        system_prompt = AGENT_SYSTEM_PROMPT.format(symbol=symbol)
+        traces: list[ToolCallTrace] = []
+        final_text = ""
+
+        for _ in range(max_rounds):
+            try:
                 resp = await asyncio.to_thread(
                     client.models.generate_content,
                     model=model_name,
@@ -234,48 +240,66 @@ async def run_filing_mcp_agent(
                         temperature=0.1,
                     ),
                 )
-            else:
-                raise
+            except Exception as exc:
+                if model_name != fallback_model:
+                    logger.warning("Agent model %s failed (%s); falling back to %s", model_name, exc, fallback_model)
+                    model_name = fallback_model
+                    resp = await asyncio.to_thread(
+                        client.models.generate_content,
+                        model=model_name,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=system_prompt,
+                            tools=gemini_tools,
+                            temperature=0.1,
+                        ),
+                    )
+                else:
+                    raise
 
-        candidate = resp.candidates[0] if resp.candidates else None
-        if candidate and candidate.content:
-            contents.append(candidate.content)
+            candidate = resp.candidates[0] if resp.candidates else None
+            if candidate and candidate.content:
+                contents.append(candidate.content)
 
-        fn_calls = resp.function_calls or []
-        if not fn_calls:
-            final_text = (resp.text or "").strip()
-            break
+            fn_calls = resp.function_calls or []
+            if not fn_calls:
+                final_text = (resp.text or "").strip()
+                break
 
-        batch = [
-            (fc.name or "", tool_server_map.get(fc.name or "", "unknown"), dict(fc.args or {}))
-            for fc in fn_calls
-        ]
-        results = await _execute_mcp_batch(batch)
+            batch = [
+                (fc.name or "", tool_server_map.get(fc.name or "", "unknown"), dict(fc.args or {}))
+                for fc in fn_calls
+            ]
+            results = await _execute_mcp_batch(batch)
 
-        response_parts: list[types.Part] = []
-        for t_name, srv, t_args, tool_output in results:
-            traces.append(
-                ToolCallTrace(
-                    tool_name=t_name,
-                    server=srv,
-                    arguments=t_args,
-                    result_preview=tool_output[:260],
+            response_parts: list[types.Part] = []
+            for t_name, srv, t_args, tool_output in results:
+                traces.append(
+                    ToolCallTrace(
+                        tool_name=t_name,
+                        server=srv,
+                        arguments=t_args,
+                        result_preview=tool_output[:260],
+                    )
                 )
-            )
-            response_parts.append(
-                types.Part.from_function_response(
-                    name=t_name,
-                    response={"result": tool_output[:6000]},
+                response_parts.append(
+                    types.Part.from_function_response(
+                        name=t_name,
+                        response={"result": tool_output[:6000]},
+                    )
                 )
-            )
 
-        contents.append(types.Content(role="user", parts=response_parts))
+            contents.append(types.Content(role="user", parts=response_parts))
 
-    if not final_text:
-        final_text = "Completed NSE MCP tool lookups, but could not synthesize a final summary. Please try rephrasing your question."
+        if not final_text:
+            final_text = "Completed NSE MCP tool lookups, but could not synthesize a final summary. Please try rephrasing your question."
 
-    return FilingAskResponse(
-        answer=final_text,
-        tools_called=traces,
-        model_used=model_name,
-    )
+        root_span.set_attribute("output.value", final_text[:4000])
+        root_span.set_attribute("nse.model_used", model_name)
+        root_span.set_attribute("nse.tools_called_count", len(traces))
+
+        return FilingAskResponse(
+            answer=final_text,
+            tools_called=traces,
+            model_used=model_name,
+        )

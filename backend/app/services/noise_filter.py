@@ -7,9 +7,11 @@ from google import genai
 from google.genai import types
 
 from app.config import get_settings
+from app.observability import get_tracer
 from app.schemas.filing import EventCategory, NoiseClassification, RawAnnouncement
 
 logger = logging.getLogger(__name__)
+tracer = get_tracer("nse_noise_filter")
 
 # Stage 1A: Deterministic regex rules for high-confidence compliance noise
 NOISE_RULES: list[tuple[re.Pattern[str], str]] = [
@@ -97,38 +99,59 @@ def classify_announcement(announcement: RawAnnouncement) -> tuple[NoiseClassific
     Returns (NoiseClassification, filter_stage) where filter_stage is one of:
     'rule_noise', 'llm_noise', 'llm_signal', 'heuristic_noise', 'heuristic_signal'.
     """
-    rule_hit = apply_rule_filter(announcement)
-    if rule_hit is not None:
-        return rule_hit, "rule_noise"
+    with tracer.start_as_current_span("stage1_noise_classifier") as span:
+        span.set_attribute("openinference.span.kind", "CHAIN")
+        span.set_attribute("nse.symbol", announcement.symbol)
+        span.set_attribute("input.value", announcement.raw_subject[:500])
 
-    settings = get_settings()
-    api_key = settings.active_gemini_key
-    if not api_key:
-        res = _heuristic_classify(announcement)
-        return res, ("heuristic_signal" if res.is_signal else "heuristic_noise")
+        rule_hit = apply_rule_filter(announcement)
+        if rule_hit is not None:
+            span.set_attribute("nse.filter_stage", "rule_noise")
+            span.set_attribute("nse.is_signal", False)
+            span.set_attribute("output.value", rule_hit.reason)
+            return rule_hit, "rule_noise"
 
-    try:
-        client = genai.Client(api_key=api_key)
-        prompt = (
-            f"Company: {announcement.company_name} ({announcement.symbol})\n"
-            f"NSE Category: {announcement.raw_category}\n"
-            f"Subject: {announcement.raw_subject}\n"
-            "Classify whether this filing is material Signal or routine Noise."
-        )
-        response = client.models.generate_content(
-            model=settings.classifier_model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=CLASSIFIER_SYSTEM_PROMPT,
-                response_mime_type="application/json",
-                response_schema=NoiseClassification,
-                temperature=0.0,
-            ),
-        )
-        parsed = NoiseClassification.model_validate_json(response.text)
-        stage = "llm_signal" if parsed.is_signal else "llm_noise"
-        return parsed, stage
-    except Exception as exc:
-        logger.warning("Gemini classifier failed for %s (%s); falling back to heuristic", announcement.symbol, exc)
-        res = _heuristic_classify(announcement)
-        return res, ("heuristic_signal" if res.is_signal else "heuristic_noise")
+        settings = get_settings()
+        api_key = settings.active_gemini_key
+        if not api_key:
+            res = _heuristic_classify(announcement)
+            stage = "heuristic_signal" if res.is_signal else "heuristic_noise"
+            span.set_attribute("nse.filter_stage", stage)
+            span.set_attribute("nse.is_signal", res.is_signal)
+            span.set_attribute("nse.event_category", res.event_category)
+            span.set_attribute("output.value", res.reason)
+            return res, stage
+
+        try:
+            client = genai.Client(api_key=api_key)
+            prompt = (
+                f"Company: {announcement.company_name} ({announcement.symbol})\n"
+                f"NSE Category: {announcement.raw_category}\n"
+                f"Subject: {announcement.raw_subject}\n"
+                "Classify whether this filing is material Signal or routine Noise."
+            )
+            response = client.models.generate_content(
+                model=settings.classifier_model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    system_instruction=CLASSIFIER_SYSTEM_PROMPT,
+                    response_mime_type="application/json",
+                    response_schema=NoiseClassification,
+                    temperature=0.0,
+                ),
+            )
+            parsed = NoiseClassification.model_validate_json(response.text)
+            stage = "llm_signal" if parsed.is_signal else "llm_noise"
+            span.set_attribute("nse.filter_stage", stage)
+            span.set_attribute("nse.is_signal", parsed.is_signal)
+            span.set_attribute("nse.event_category", parsed.event_category)
+            span.set_attribute("output.value", parsed.reason)
+            return parsed, stage
+        except Exception as exc:
+            logger.warning("Gemini classifier failed for %s (%s); falling back to heuristic", announcement.symbol, exc)
+            res = _heuristic_classify(announcement)
+            stage = "heuristic_signal" if res.is_signal else "heuristic_noise"
+            span.set_attribute("nse.filter_stage", stage)
+            span.set_attribute("nse.is_signal", res.is_signal)
+            span.set_attribute("output.value", res.reason)
+            return res, stage

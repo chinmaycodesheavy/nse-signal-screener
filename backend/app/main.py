@@ -9,10 +9,12 @@ from app.api.v1.feed import router as feed_router
 from app.api.v1.health import router as health_router
 from app.config import get_settings
 from app.db.session import init_db
+from app.observability import init_observability
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    init_observability()
     await init_db()
     yield
 

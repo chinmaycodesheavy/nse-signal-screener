@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     ingest_secret: str = "change-me-in-production"
     cors_origins: str = "http://localhost:3000"
 
+    # Arize Phoenix / OpenTelemetry observability (optional; works with Phoenix Cloud or local :6006)
+    phoenix_enabled: bool = False
+    phoenix_collector_endpoint: str | None = None
+    phoenix_api_key: str | None = None
+    phoenix_project_name: str = "nse-signal-screener"
+
     max_pdf_pages: int = 10
     max_pdf_bytes: int = 10 * 1024 * 1024
     pdf_timeout_seconds: float = 15.0
